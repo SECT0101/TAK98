@@ -1,0 +1,5 @@
+# build output (TAK98.EXE in the repo root is the release build)
+src/*.o
+src/obj98/
+src/libbearssl98.a
+src/TAK98.EXE
