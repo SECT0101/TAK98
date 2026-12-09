@@ -8,7 +8,7 @@
 #include <string.h>
 
 #define APP_NAME "TAK98"
-#define APP_VER  "2.1.0"
+#define APP_VER  "2.1.1"
 #define PI 3.14159265358979323846
 
 /* ---------- math: x87 on Win98 (no libm needed), libm elsewhere ---------- */
@@ -144,6 +144,9 @@ CONN   *conn_open(const char *host, int port, const CONNOPT *o, char *err, int e
 int     conn_write(CONN *c, const void *d, int n);                 /* all or -1 */
 int     conn_read(CONN *c, void *d, int n, int timeoutMs);         /* >0 bytes, 0 timeout, -1 closed/error */
 void    conn_close(CONN *c);
+#ifdef _WIN32
+extern volatile long conn_pending;
+#endif
 const char *conn_last_error(CONN *c);
 
 /* HTTP GET over a (kept-alive) connection. Returns status, body in *body (malloc). */

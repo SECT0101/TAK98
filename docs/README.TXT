@@ -1,10 +1,23 @@
-TAK98 2.1.0 - a TAK client for Windows 98
+TAK98 2.1.1 - a TAK client for Windows 98
 ==========================================
 
 One program, TAK98.EXE (about 640 KB). No installer, no .NET, no runtimes.
 Runs on Windows 98 / 98 SE / ME (also 95 with the Winsock 2 update, NT4,
 2000, XP). Built for a CF-27 class machine (Pentium II, 64 MB+),
 including use in a vehicle mount.
+
+FIXED IN 2.1.1
+  - Fixed: Windows 98 could stop with "A fatal exception 0D has occurred"
+    after the network dropped (for example a PC Card Wi-Fi adapter losing
+    its signal) while TAK98 kept trying to reconnect to the TAK Server.
+    TAK98 now lets Windows end each connection attempt by itself instead
+    of cancelling it.
+  - When the server cannot be reached, TAK98 waits longer between tries:
+    10, 20, 40 and 80 seconds, then every 2 minutes. Once it connects
+    again it goes back to 10 seconds.
+  - The log (LOGS\TAK98.LOG) and status bar now give the reason a
+    connection failed, for example "connect failed (10051 - network
+    unreachable)" or "connect timed out (10060 - no answer)".
 
 NEW IN 2.1.0
   - Draw and send lines, areas, boxes and circles; see the drawings and
@@ -299,7 +312,7 @@ TAK98.INI KEYS (besides those in the dialogs)
   RouteMode, RouteServer, MapDataServer, RouteDriving,
   UID (made once - keep it).
 
-NOT IN 2.1.0
+NOT IN 2.1.1
   Photos/imagery from packages, video, editing other people's drawings,
   the full MIL-STD-2525 icon set, drawings or packages over the radio.
 

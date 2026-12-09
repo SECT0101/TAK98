@@ -2,6 +2,11 @@
 
 TAK98 versions. Newest first.
 
+## 2.1.1
+- Fixed: Windows 98 could stop with "A fatal exception 0D has occurred" after the network dropped (for example a PC Card Wi-Fi adapter losing its signal) while TAK98 kept trying to reconnect to the TAK Server. TAK98 now lets Windows end each connection attempt by itself instead of cancelling it
+- When the server cannot be reached, TAK98 waits longer between tries: 10, 20, 40 and 80 seconds, then every 2 minutes, and back to 10 seconds once it connects again
+- The log (LOGS\TAK98.LOG) and status bar now give the reason a connection failed, for example "connect failed (10051 - network unreachable)"
+
 ## 2.1.0
 - Draw and send lines, areas, boxes and circles; see drawings and routes from other TAK users
 - Navigate to any marker, contact or point, with distance, bearing and a turn arrow

@@ -6,7 +6,7 @@
 
 **A TAK client for Windows 98.** One 640 KB program (it fits on a floppy), no installer, no runtimes. It runs on a Pentium II laptop with 64 MB of RAM and talks to ATAK, WinTAK and TAK Server over mesh, TLS and packet radio.
 
-> Current version: 2.1.0
+> Current version: 2.1.1
 
 Also see [TAK XP](https://github.com/SECT0101/TAKXP) for Windows XP tablets and [DOS TAK](https://github.com/SECT0101/DOSTAK) for MS-DOS. All three talk to each other over mesh and packet radio.
 

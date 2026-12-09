@@ -286,6 +286,7 @@ static DWORD WINAPI stream_thread(LPVOID p)
 {
     long gen = (long)(INT_PTR)p;
     char buf[8192];
+    int fails = 0;                      /* failed connects in a row: wait longer each time */
     while (streamRun && gen == streamGen) {
         CONNOPT o;
         CONN *c;
@@ -301,10 +302,14 @@ static DWORD WINAPI stream_thread(LPVOID p)
         post_state(gen, 1, NULL);
         c = conn_open(sopt.host, sopt.port, &o, err, sizeof err);
         if (!c) {
+            int wait = 10000 << (fails < 4 ? fails : 4);      /* 10, 20, 40, 80 s ... */
+            if (wait > 120000) wait = 120000;                 /* ... then every 2 minutes */
+            fails++;
             post_state(gen, 0, err);
-            if (!sleep_while(gen, 10000)) break;
+            if (!sleep_while(gen, wait)) break;
             continue;
         }
+        fails = 0;
         post_state(gen, 2, NULL);
         while (streamRun && gen == streamGen) {
             OUTQ *q;

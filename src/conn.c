@@ -342,6 +342,7 @@ struct CONN {
     unsigned char iobuf[BR_SSL_BUFSIZE_BIDI];
 };
 
+#ifndef _WIN32       /* Windows uses a blocking connect (see conn_open) */
 static void set_nonblock(SOCKET s, int on)
 {
 #ifdef _WIN32
@@ -352,6 +353,8 @@ static void set_nonblock(SOCKET s, int on)
     fcntl(s, F_SETFL, on ? (f | O_NONBLOCK) : (f & ~O_NONBLOCK));
 #endif
 }
+
+#endif
 
 static int sock_wait(SOCKET s, int forRead, int ms)
 {
@@ -364,6 +367,7 @@ static int sock_wait(SOCKET s, int forRead, int ms)
     return select((int)s + 1, forRead ? &fs : NULL, forRead ? NULL : &fs, NULL, &tv);
 }
 
+#ifndef _WIN32       /* Windows uses a blocking connect (see conn_open) */
 /* wait for a non-blocking connect: Windows reports failure in the exception set */
 static int connect_wait(SOCKET s, int ms)
 {
@@ -378,6 +382,8 @@ static int connect_wait(SOCKET s, int ms)
     if (r > 0 && FD_ISSET(s, &es)) return -1;
     return r;
 }
+
+#endif
 
 static int is_ip(const char *h)
 {
@@ -400,6 +406,35 @@ static const char *tls_err_text(int e)
     if (e >= BR_ERR_RECV_FATAL_ALERT && e < BR_ERR_RECV_FATAL_ALERT + 256) return "server rejected us (check client certificate)";
     if (e >= BR_ERR_SEND_FATAL_ALERT) return "TLS alert sent";
     return "TLS error";
+}
+
+#ifdef _WIN32
+volatile long conn_pending = 0;        /* connects in progress (main skips WSACleanup) */
+static int sock_errno(void) { return WSAGetLastError(); }
+#else
+static int sock_errno(void) { return errno; }
+#endif
+
+/* "what (code meaning)" so the log shows why a connection failed */
+static void net_err(char *err, int errn, const char *what, int e)
+{
+    const char *m = "";
+    char b[160];
+    switch (e) {
+#ifdef _WIN32
+    case WSAENETDOWN:      m = " - network is down"; break;
+    case WSAENETUNREACH:   m = " - network unreachable"; break;
+    case WSAEHOSTUNREACH:  m = " - host unreachable"; break;
+    case WSAETIMEDOUT:     m = " - no answer"; break;
+    case WSAECONNREFUSED:  m = " - refused"; break;
+    case WSAENOBUFS:       m = " - no buffer space"; break;
+    case WSAHOST_NOT_FOUND: m = " - host not found"; break;
+    case WSATRY_AGAIN:     m = " - no DNS answer"; break;
+    case WSANO_DATA:       m = " - no address for name"; break;
+#endif
+    }
+    if (e) sprintf(b, "%s (%d%s)", what, e, m); else sprintf(b, "%s", what);
+    scopy(err, b, errn);
 }
 
 void conn_close(CONN *c)
@@ -477,15 +512,30 @@ CONN *conn_open(const char *host, int port, const CONNOPT *o, char *err, int err
     ip = inet_addr(host);
     if (ip == (unsigned long)INADDR_NONE) {
         struct hostent *h = gethostbyname(host);
-        if (!h) { scopy(err, "name lookup failed", errn); conn_close(c); return NULL; }
+        if (!h) { net_err(err, errn, "name lookup failed", sock_errno()); conn_close(c); return NULL; }
         memcpy(&ip, h->h_addr_list[0], 4);
     }
     c->s = socket(AF_INET, SOCK_STREAM, 0);
-    if (c->s == INVALID_SOCKET) { scopy(err, "no socket", errn); conn_close(c); return NULL; }
+    if (c->s == INVALID_SOCKET) { net_err(err, errn, "no socket", sock_errno()); conn_close(c); return NULL; }
     memset(&a, 0, sizeof a);
     a.sin_family = AF_INET;
     a.sin_port = htons((unsigned short)port);
     a.sin_addr.s_addr = ip;
+#ifdef _WIN32
+    /* Windows: a plain blocking connect on this worker thread. Windows gives up
+       by itself (about 20 seconds) and we never close a socket while its
+       connect is still in progress: on Windows 98 doing that over and over
+       while the network is down can crash Windows (fatal exception 0D). */
+    (void)r;
+    InterlockedIncrement(&conn_pending);
+    if (connect(c->s, (struct sockaddr *)&a, sizeof a) != 0) {
+        int e = sock_errno();
+        InterlockedDecrement(&conn_pending);
+        net_err(err, errn, e == WSAETIMEDOUT ? "connect timed out" : "connect failed", e);
+        conn_close(c); return NULL;
+    }
+    InterlockedDecrement(&conn_pending);
+#else
     set_nonblock(c->s, 1);
     connect(c->s, (struct sockaddr *)&a, sizeof a);
     r = connect_wait(c->s, o->connectTimeoutMs > 0 ? o->connectTimeoutMs : 15000);
@@ -501,6 +551,7 @@ CONN *conn_open(const char *host, int port, const CONNOPT *o, char *err, int err
         if (se) { scopy(err, "connection refused or unreachable", errn); conn_close(c); return NULL; }
     }
     set_nonblock(c->s, 0);
+#endif
     if (!c->tls) return c;
 
     /* trust anchors: built-ins plus optional extra file */

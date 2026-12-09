@@ -2967,7 +2967,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
-    WSACleanup();
+    if (!conn_pending) WSACleanup();    /* never pull Winsock out from under a connect */
     return (int)msg.wParam;
 }
 
